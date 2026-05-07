@@ -1,0 +1,10 @@
+torch
+tqdm
+google-genai
+sacrebleu
+evaluate
+datasets
+numpy
+transformers
+accelerate
+tensorboard

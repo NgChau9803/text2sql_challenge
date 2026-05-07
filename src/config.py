@@ -1,0 +1,35 @@
+"""
+Text2SQL Configuration
+"""
+import os
+
+# Paths
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "dataset")
+SPIDER_DIR = os.path.join(DATA_DIR, "spider_data")
+OUTPUT_DIR = os.path.join(BASE_DIR, "output")
+
+# Model architecture
+MODEL_CONFIG = {
+    "model_name": "Salesforce/codet5-base",
+    "max_seq_length": 512,
+}
+
+# Training config
+TRAIN_CONFIG = {
+    "batch_size": 8,  # Optimized for 16GB T4
+    "gradient_accumulation_steps": 4, # Effective batch size 32
+    "learning_rate": 5e-5,
+    "num_epochs": 10,
+    "warmup_steps": 500,
+    "eval_interval": 500,
+    "save_interval": 2000,
+    "fp16": True, # Mixed precision
+}
+
+# Gemini config
+GEMINI_CONFIG = {
+    "model_name": "gemini-3.1-flash-lite",
+    "temperature": 0.3,
+    "max_output_tokens": 1024,
+}

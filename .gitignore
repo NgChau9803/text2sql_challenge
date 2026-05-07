@@ -1,0 +1,8 @@
+.env
+venv/
+sample_data.json
+dataset/
+docs/
+checkpoint.md
+.claude
+training_guide.md
