@@ -5,6 +5,8 @@ sacrebleu
 evaluate
 datasets
 numpy
-transformers
-accelerate
+transformers==4.35.2
+tokenizers==0.15.0
+peft==0.6.2
+accelerate==0.24.1
 tensorboard

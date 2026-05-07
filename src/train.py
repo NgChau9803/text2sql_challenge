@@ -26,7 +26,7 @@ def main():
     model_name = MODEL_CONFIG['model_name']
     logger.info(f"Loading tokenizer and model: {model_name}")
     
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False)
     model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
 
     # 2. Load Data
@@ -60,27 +60,31 @@ def main():
     logger.info(f"Total validation examples: {len(val_dataset)}")
 
     # 4. Setup Training Arguments
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    # Check if we should save to Google Drive for persistence
+    output_dir = os.environ.get('COLAB_OUTPUT_DIR', OUTPUT_DIR)
+    os.makedirs(output_dir, exist_ok=True)
     
     training_args = Seq2SeqTrainingArguments(
-        output_dir=OUTPUT_DIR,
+        output_dir=output_dir,
         per_device_train_batch_size=TRAIN_CONFIG['batch_size'],
         per_device_eval_batch_size=TRAIN_CONFIG['batch_size'],
         gradient_accumulation_steps=TRAIN_CONFIG['gradient_accumulation_steps'],
         learning_rate=TRAIN_CONFIG['learning_rate'],
         num_train_epochs=TRAIN_CONFIG['num_epochs'],
         warmup_steps=TRAIN_CONFIG['warmup_steps'],
-        fp16=TRAIN_CONFIG.get('fp16', True),  # Mixed precision for T4
+        fp16=TRAIN_CONFIG.get('fp16', True),
         evaluation_strategy="steps",
         eval_steps=TRAIN_CONFIG['eval_interval'],
         save_strategy="steps",
         save_steps=TRAIN_CONFIG['save_interval'],
-        logging_dir=os.path.join(OUTPUT_DIR, "logs"),
-        logging_steps=100,
-        save_total_limit=3, # Keep only the 3 best/latest checkpoints
+        logging_dir=os.path.join(output_dir, "logs"),
+        logging_steps=50, # More frequent logging
+        save_total_limit=2, # Keep fewer checkpoints to save Drive space
         load_best_model_at_end=True,
-        predict_with_generate=True, # Allows generating output during eval
-        report_to="tensorboard" # Enable tensorboard for monitoring
+        predict_with_generate=True,
+        report_to="tensorboard",
+        dataloader_num_workers=2, # Speed up data loading
+        resume_from_checkpoint=True # Auto-resume if checkpoint exists
     )
 
     # 5. Initialize Trainer
@@ -93,13 +97,22 @@ def main():
 
     # 6. Train
     logger.info("Starting training...")
-    trainer.train()
+    # Check if there's a checkpoint to resume from
+    last_checkpoint = None
+    if os.path.isdir(output_dir):
+        checkpoints = [os.path.join(output_dir, d) for d in os.listdir(output_dir) if d.startswith("checkpoint-")]
+        if checkpoints:
+            last_checkpoint = max(checkpoints, key=os.path.getmtime)
+            logger.info(f"Resuming from last checkpoint: {last_checkpoint}")
+
+    trainer.train(resume_from_checkpoint=last_checkpoint)
 
     # 7. Save final model
     logger.info("Saving final model...")
-    trainer.save_model(os.path.join(OUTPUT_DIR, "final_model"))
-    tokenizer.save_pretrained(os.path.join(OUTPUT_DIR, "final_model"))
-    logger.info("Training complete!")
+    final_model_path = os.path.join(output_dir, "final_model")
+    trainer.save_model(final_model_path)
+    tokenizer.save_pretrained(final_model_path)
+    logger.info(f"Training complete! Model saved to {final_model_path}")
 
 if __name__ == "__main__":
     main()
